@@ -22,6 +22,7 @@ from mqtt_parser import (
     parse_packet,
 )
 from rules import Action, RulesEngine
+from stats import StatsCollector
 
 BROKER_HOST = os.environ.get("BROKER_HOST", "localhost")
 BROKER_PORT = int(os.environ.get("BROKER_PORT", "1883"))
@@ -30,6 +31,7 @@ LOG_FILE = os.environ.get("LOG_FILE", "")  # optional JSON log path
 
 log = setup_logging(json_path=LOG_FILE or None)
 engine = RulesEngine(ProxyConfig())
+stats = StatsCollector()
 
 
 # ---------------------------------------------------------------------------
@@ -99,6 +101,9 @@ async def relay_broker_to_client(
                                         "reason": verdict.reason,
                                     },
                                 )
+                                stats.record_blocked(
+                                    verdict.rule, client_ip, verdict.reason,
+                                )
                                 # Close the connection to cut off the brute-forcer
                                 client_writer.close()
                                 return
@@ -164,6 +169,7 @@ async def relay_client_to_broker(
                             "reason": str(e),
                         },
                     )
+                    stats.record_blocked("malformed_packet", client_ip, str(e))
                     buf = b""
                     break
 
@@ -188,6 +194,7 @@ async def relay_client_to_broker(
                             "reason": str(e),
                         },
                     )
+                    stats.record_blocked("malformed_packet", client_ip, str(e))
                     continue  # drop this packet, try next
 
                 # Track client ID from CONNECT
@@ -222,9 +229,13 @@ async def relay_client_to_broker(
                             "reason": verdict.reason,
                         },
                     )
+                    stats.record_blocked(
+                        verdict.rule, client_ip, verdict.reason,
+                    )
                     continue  # drop this packet
 
                 # Packet accepted — queue its raw bytes for forwarding
+                stats.record_forwarded(pkt.packet_type.name)
                 forward_bytes += raw_packet
 
             # Update buffer to only keep unparsed remainder
@@ -267,6 +278,8 @@ async def handle_client(
         client_writer.close()
         return
 
+    stats.record_connection_opened()
+
     # Shared mutable state for this connection
     session: dict = {"client_id": ""}
 
@@ -276,6 +289,7 @@ async def handle_client(
             relay_broker_to_client(broker_reader, client_writer, client_ip, session),
         )
     finally:
+        stats.record_connection_closed()
         log.info(
             "Connection closed for %s client_id=%s",
             client_ip, session.get("client_id", ""),
