@@ -23,10 +23,12 @@ from mqtt_parser import (
 )
 from rules import Action, RulesEngine
 from stats import StatsCollector
+from stats_api import start_stats_server
 
 BROKER_HOST = os.environ.get("BROKER_HOST", "localhost")
 BROKER_PORT = int(os.environ.get("BROKER_PORT", "1883"))
 LISTEN_PORT = int(os.environ.get("LISTEN_PORT", "1884"))
+STATS_API_PORT = int(os.environ.get("STATS_API_PORT", "8081"))
 LOG_FILE = os.environ.get("LOG_FILE", "")  # optional JSON log path
 
 log = setup_logging(json_path=LOG_FILE or None)
@@ -307,13 +309,18 @@ async def handle_client(
 
 async def run():
     server = await asyncio.start_server(handle_client, "0.0.0.0", LISTEN_PORT)
+    stats_server = await start_stats_server(stats, host="0.0.0.0", port=STATS_API_PORT)
     addrs = ", ".join(str(s.getsockname()) for s in server.sockets)
     log.info(
         "MQTT Security Proxy listening on %s, forwarding to %s:%s",
         addrs, BROKER_HOST, BROKER_PORT,
     )
-    async with server:
-        await server.serve_forever()
+    log.info("Stats API listening on 0.0.0.0:%s (GET /stats)", STATS_API_PORT)
+    async with server, stats_server:
+        await asyncio.gather(
+            server.serve_forever(),
+            stats_server.serve_forever(),
+        )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>MQTT Proxy — Live</title>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<style>
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #0a0a0a;
+  color: #c8c8c8;
+  font-family: Menlo, Monaco, "Ubuntu Mono", "Courier New", monospace;
+  font-size: 13px;
+  line-height: 1.5;
+}
+body { padding: 16px; min-height: 100vh; }
+
+/* ── Topology banner ───────────────────────────────────────────── */
+.topology {
+  text-align: center;
+  font-size: 15px;
+  letter-spacing: 4px;
+  color: #d0d0d0;
+  border: 1px solid #2a2a2a;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+.topology .arrow { color: #33ff66; margin: 0 10px; }
+
+/* ── Grid layout ───────────────────────────────────────────────── */
+.grid {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.grid.chart-row { grid-template-columns: 2fr 1fr; }
+.grid.bottom-row { grid-template-columns: 1fr 2fr; }
+
+@media (max-width: 900px) {
+  .grid.chart-row,
+  .grid.bottom-row { grid-template-columns: 1fr; }
+}
+
+/* ── Panel ─────────────────────────────────────────────────────── */
+.panel {
+  border: 1px solid #2a2a2a;
+  padding: 12px;
+}
+.panel h2 {
+  margin: 0 0 10px 0;
+  color: #707070;
+  font-size: 10px;
+  font-weight: normal;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  border-bottom: 1px solid #1a1a1a;
+  padding-bottom: 6px;
+}
+
+/* ── Chart ─────────────────────────────────────────────────────── */
+.chart-wrap { height: 240px; position: relative; }
+
+/* ── Tables ────────────────────────────────────────────────────── */
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th, td {
+  text-align: left;
+  padding: 7px 8px;
+  border-bottom: 1px solid #1a1a1a;
+  font-weight: normal;
+}
+th {
+  color: #666;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+tr:last-child td { border-bottom: none; }
+td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.green { color: #33ff66; }
+.red { color: #ff3355; }
+.muted { color: #555; padding: 4px 2px; }
+
+/* ── Rule hits ─────────────────────────────────────────────────── */
+.rule-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 2px;
+  border-bottom: 1px solid #1a1a1a;
+}
+.rule-row:last-child { border-bottom: none; }
+.rule-name { color: #c8c8c8; }
+.rule-count {
+  color: #ff3355;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Alert feed ────────────────────────────────────────────────── */
+.alert-feed {
+  height: 260px;
+  overflow-y: auto;
+  font-size: 12px;
+  padding: 4px 0;
+}
+.alert-feed::-webkit-scrollbar { width: 8px; }
+.alert-feed::-webkit-scrollbar-track { background: #0a0a0a; }
+.alert-feed::-webkit-scrollbar-thumb { background: #2a2a2a; }
+
+.alert-line {
+  padding: 1px 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.alert-line .ts { color: #555; }
+.alert-line .rule { color: #ff3355; margin: 0 8px; }
+.alert-line .ip { color: #6fa8dc; margin-right: 8px; }
+.alert-line .reason { color: #c8c8c8; }
+
+/* ── Status bar ────────────────────────────────────────────────── */
+.status-bar {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #666;
+  margin-top: 4px;
+  padding: 8px 2px 0 2px;
+  border-top: 1px solid #1a1a1a;
+}
+.status-dot {
+  display: inline-block;
+  width: 7px; height: 7px;
+  background: #444;
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+.status-dot.live { background: #33ff66; }
+</style>
+</head>
+<body>
+
+<div class="topology">
+  CLIENTS <span class="arrow">&rarr;</span> PROXY <span class="arrow">&rarr;</span> BROKER
+</div>
+
+<div class="grid chart-row">
+  <div class="panel">
+    <h2>Packets / Second &mdash; last 60s</h2>
+    <div class="chart-wrap"><canvas id="chart"></canvas></div>
+  </div>
+
+  <div class="panel">
+    <h2>Connections</h2>
+    <table>
+      <thead>
+        <tr><th>Metric</th><th style="text-align:right">Count</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Active</td><td class="num green" id="active">0</td></tr>
+        <tr><td>Opened</td><td class="num" id="opened">0</td></tr>
+        <tr><td>Closed</td><td class="num" id="closed">0</td></tr>
+        <tr><td>Forwarded</td><td class="num green" id="forwarded-total">0</td></tr>
+        <tr><td>Blocked</td><td class="num red" id="blocked-total">0</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid bottom-row">
+  <div class="panel">
+    <h2>Rule Hits</h2>
+    <div id="rule-hits"><div class="muted">no blocks yet</div></div>
+  </div>
+
+  <div class="panel">
+    <h2>Alert Feed</h2>
+    <div class="alert-feed" id="alert-feed">
+      <div class="muted">waiting for events&hellip;</div>
+    </div>
+  </div>
+</div>
+
+<div class="status-bar">
+  <div><span class="status-dot" id="status-dot"></span><span id="status-text">connecting&hellip;</span></div>
+  <div id="last-update">&mdash;</div>
+</div>
+
+<script>
+const socket = io();
+
+// ── Chart setup ────────────────────────────────────────────────────
+const ctx = document.getElementById('chart').getContext('2d');
+const chart = new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: [],
+    datasets: [
+      {
+        label: 'forwarded',
+        data: [],
+        borderColor: '#33ff66',
+        backgroundColor: 'transparent',
+        borderWidth: 1.5,
+        pointRadius: 0,
+        tension: 0,
+      },
+      {
+        label: 'blocked',
+        data: [],
+        borderColor: '#ff3355',
+        backgroundColor: 'transparent',
+        borderWidth: 1.5,
+        pointRadius: 0,
+        tension: 0,
+      },
+    ],
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: false,
+    plugins: {
+      legend: {
+        labels: {
+          color: '#aaa',
+          font: { family: 'monospace', size: 11 },
+          boxWidth: 14,
+          boxHeight: 2,
+        },
+      },
+      tooltip: {
+        backgroundColor: '#0a0a0a',
+        borderColor: '#2a2a2a',
+        borderWidth: 1,
+        titleColor: '#c8c8c8',
+        bodyColor: '#c8c8c8',
+        titleFont: { family: 'monospace' },
+        bodyFont: { family: 'monospace' },
+      },
+    },
+    scales: {
+      x: {
+        ticks: {
+          color: '#555',
+          font: { family: 'monospace', size: 10 },
+          maxRotation: 0,
+          autoSkipPadding: 24,
+        },
+        grid: { color: '#141414' },
+        border: { color: '#2a2a2a' },
+      },
+      y: {
+        beginAtZero: true,
+        ticks: {
+          color: '#555',
+          font: { family: 'monospace', size: 10 },
+          precision: 0,
+        },
+        grid: { color: '#141414' },
+        border: { color: '#2a2a2a' },
+      },
+    },
+  },
+});
+
+// ── Helpers ────────────────────────────────────────────────────────
+function fmt(n) { return Number(n).toLocaleString('en-US'); }
+function hhmmss(epochSec) {
+  const d = new Date(epochSec * 1000);
+  return d.toTimeString().slice(0, 8);
+}
+function escapeHtml(s) {
+  const div = document.createElement('div');
+  div.textContent = s == null ? '' : String(s);
+  return div.innerHTML;
+}
+
+let lastAlertTs = 0;
+let feedInitialised = false;
+
+// ── Socket handlers ────────────────────────────────────────────────
+socket.on('connect', () => {
+  document.getElementById('status-dot').classList.add('live');
+  document.getElementById('status-text').textContent = 'connected';
+});
+socket.on('disconnect', () => {
+  document.getElementById('status-dot').classList.remove('live');
+  document.getElementById('status-text').textContent = 'disconnected';
+});
+
+socket.on('stats', (data) => {
+  const totals = data.totals || {};
+
+  // Totals ──
+  document.getElementById('active').textContent = fmt(totals.active_connections || 0);
+  document.getElementById('opened').textContent = fmt(totals.connections_opened || 0);
+  document.getElementById('closed').textContent = fmt(totals.connections_closed || 0);
+  document.getElementById('forwarded-total').textContent = fmt(totals.packets_forwarded || 0);
+  document.getElementById('blocked-total').textContent = fmt(totals.packets_blocked || 0);
+
+  // Chart: last 60 seconds ──
+  const series = (data.series || []).slice(-60);
+  chart.data.labels = series.map(b => hhmmss(b.t));
+  chart.data.datasets[0].data = series.map(b => b.forwarded);
+  chart.data.datasets[1].data = series.map(b => b.blocked);
+  chart.update('none');
+
+  // Rule hits ──
+  const rulesDiv = document.getElementById('rule-hits');
+  const entries = Object.entries(data.blocks_by_rule || {}).sort((a, b) => b[1] - a[1]);
+  if (entries.length === 0) {
+    rulesDiv.innerHTML = '<div class="muted">no blocks yet</div>';
+  } else {
+    rulesDiv.innerHTML = entries.map(([rule, count]) =>
+      '<div class="rule-row">' +
+        '<span class="rule-name">' + escapeHtml(rule) + '</span>' +
+        '<span class="rule-count">' + fmt(count) + '</span>' +
+      '</div>'
+    ).join('');
+  }
+
+  // Alert feed: append only new ones ──
+  const feed = document.getElementById('alert-feed');
+  const alerts = data.alerts || [];
+
+  if (!feedInitialised) {
+    feed.innerHTML = '';
+    feedInitialised = true;
+  }
+
+  const newOnes = alerts.filter(a => (a.ts || 0) > lastAlertTs);
+  for (const a of newOnes) {
+    const line = document.createElement('div');
+    line.className = 'alert-line';
+    line.innerHTML =
+      '<span class="ts">[' + hhmmss(a.ts) + ']</span>' +
+      '<span class="rule">' + escapeHtml(a.rule) + '</span>' +
+      '<span class="ip">' + escapeHtml(a.client_ip || '-') + '</span>' +
+      '<span class="reason">' + escapeHtml(a.reason || '') + '</span>';
+    feed.appendChild(line);
+    lastAlertTs = a.ts;
+  }
+  while (feed.children.length > 500) feed.removeChild(feed.firstChild);
+  if (newOnes.length > 0) feed.scrollTop = feed.scrollHeight;
+
+  if (feed.children.length === 0) {
+    feed.innerHTML = '<div class="muted">no alerts yet</div>';
+  }
+
+  document.getElementById('last-update').textContent =
+    'last update ' + new Date().toTimeString().slice(0, 8);
+});
+</script>
+</body>
+</html>
