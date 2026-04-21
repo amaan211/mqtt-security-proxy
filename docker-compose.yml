@@ -1,0 +1,46 @@
+version: "3.8"
+
+services:
+  broker:
+    image: eclipse-mosquitto:latest
+    container_name: mqtt-broker
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./broker/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - ./broker/passwd:/mosquitto/config/passwd
+    networks:
+      - mqtt-net
+
+  proxy:
+    build: ./proxy
+    container_name: mqtt-proxy
+    ports:
+      - "1884:1884"
+    depends_on:
+      - broker
+    environment:
+      - BROKER_HOST=broker
+      - BROKER_PORT=1883
+      - LISTEN_PORT=1884
+    networks:
+      - mqtt-net
+
+  attacker:
+    build: ./attacker
+    container_name: mqtt-attacker
+    depends_on:
+      - proxy
+    environment:
+      - PROXY_HOST=proxy
+      - PROXY_PORT=1884
+      - BROKER_HOST=broker
+      - BROKER_PORT=1883
+    networks:
+      - mqtt-net
+    # Keep container alive for interactive use
+    command: ["sleep", "infinity"]
+
+networks:
+  mqtt-net:
+    driver: bridge

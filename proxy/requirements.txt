@@ -1,0 +1,1 @@
+# No external dependencies yet — proxy uses only stdlib (asyncio, struct, logging)
