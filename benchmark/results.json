@@ -1,0 +1,218 @@
+{
+  "meta": {
+    "started_at": "2026-04-23T02:46:09+0530",
+    "proxy_host": "localhost",
+    "proxy_port": 1884,
+    "broker_host": "localhost",
+    "broker_port": 1883,
+    "proxy_container": "mqtt-proxy",
+    "duration_s": 435.2
+  },
+  "latency_proxy": {
+    "label": "proxy",
+    "host": "localhost",
+    "port": 1884,
+    "iterations": 100,
+    "mean_ms": 1.912037261063233,
+    "median_ms": 1.8615215085446835,
+    "p95_ms": 2.4897440656786785,
+    "p99_ms": 2.913795049826151,
+    "stddev_ms": 0.2976967008024397,
+    "min_ms": 1.2727150169666857,
+    "max_ms": 3.335639019496739
+  },
+  "throughput": [
+    {
+      "target_rate_msg_s": 50,
+      "duration_s": 10.0,
+      "sent": 500,
+      "forwarded": 50,
+      "lost": 450,
+      "loss_pct": 90.0,
+      "effective_rate_msg_s": 5.0
+    },
+    {
+      "target_rate_msg_s": 100,
+      "duration_s": 10.0,
+      "sent": 1000,
+      "forwarded": 50,
+      "lost": 950,
+      "loss_pct": 95.0,
+      "effective_rate_msg_s": 5.0
+    },
+    {
+      "target_rate_msg_s": 150,
+      "duration_s": 10.0,
+      "sent": 1500,
+      "forwarded": 50,
+      "lost": 1450,
+      "loss_pct": 96.67,
+      "effective_rate_msg_s": 5.0
+    },
+    {
+      "target_rate_msg_s": 200,
+      "duration_s": 10.0,
+      "sent": 2000,
+      "forwarded": 50,
+      "lost": 1950,
+      "loss_pct": 97.5,
+      "effective_rate_msg_s": 5.0
+    },
+    {
+      "target_rate_msg_s": 250,
+      "duration_s": 10.0,
+      "sent": 2500,
+      "forwarded": 50,
+      "lost": 2450,
+      "loss_pct": 98.0,
+      "effective_rate_msg_s": 5.0
+    },
+    {
+      "target_rate_msg_s": 300,
+      "duration_s": 10.0,
+      "sent": 3000,
+      "forwarded": 50,
+      "lost": 2950,
+      "loss_pct": 98.33,
+      "effective_rate_msg_s": 5.0
+    },
+    {
+      "target_rate_msg_s": 350,
+      "duration_s": 10.0,
+      "sent": 3500,
+      "forwarded": 50,
+      "lost": 3450,
+      "loss_pct": 98.57,
+      "effective_rate_msg_s": 5.0
+    },
+    {
+      "target_rate_msg_s": 400,
+      "duration_s": 10.0,
+      "sent": 4000,
+      "forwarded": 50,
+      "lost": 3950,
+      "loss_pct": 98.75,
+      "effective_rate_msg_s": 5.0
+    },
+    {
+      "target_rate_msg_s": 450,
+      "duration_s": 10.0,
+      "sent": 4500,
+      "forwarded": 50,
+      "lost": 4450,
+      "loss_pct": 98.89,
+      "effective_rate_msg_s": 5.0
+    },
+    {
+      "target_rate_msg_s": 500,
+      "duration_s": 10.0,
+      "sent": 5000,
+      "forwarded": 50,
+      "lost": 4950,
+      "loss_pct": 99.0,
+      "effective_rate_msg_s": 5.0
+    }
+  ],
+  "resources": {
+    "duration_s": 30.0,
+    "load_rate_msg_s": 200,
+    "samples": 16,
+    "cpu_pct": {
+      "mean": 7.69,
+      "peak": 8.39,
+      "final": 7.91
+    },
+    "mem_rss_mb": {
+      "mean": 16.16,
+      "peak": 16.35,
+      "final": 15.96
+    }
+  },
+  "detection": [
+    {
+      "rule": "malformed_packet",
+      "true_positives": 1,
+      "false_negatives": 0,
+      "false_positives": 0,
+      "true_negatives": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "attack_packets": 1,
+      "legit_packets": 1
+    },
+    {
+      "rule": "oversized_payload",
+      "true_positives": 1,
+      "false_negatives": 0,
+      "false_positives": 0,
+      "true_negatives": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "attack_packets": 1,
+      "legit_packets": 1
+    },
+    {
+      "rule": "topic_abuse",
+      "true_positives": 2,
+      "false_negatives": 0,
+      "false_positives": 0,
+      "true_negatives": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "attack_packets": 2,
+      "legit_packets": 1
+    },
+    {
+      "rule": "publish_flood",
+      "true_positives": 30,
+      "false_negatives": 0,
+      "false_positives": 0,
+      "true_negatives": 5,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "attack_packets": 30,
+      "legit_packets": 5
+    },
+    {
+      "rule": "connect_flood",
+      "true_positives": 5,
+      "false_negatives": 0,
+      "false_positives": 0,
+      "true_negatives": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "attack_packets": 5,
+      "legit_packets": 1
+    },
+    {
+      "rule": "auth_brute_force",
+      "true_positives": 2,
+      "false_negatives": 0,
+      "false_positives": 0,
+      "true_negatives": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "attack_packets": 2,
+      "legit_packets": 1,
+      "connack_codes": [
+        5,
+        5,
+        5,
+        null,
+        null
+      ]
+    }
+  ],
+  "recovery": {
+    "flood_duration_s": 10.0,
+    "recovery_ms": 6.88,
+    "attempts": 1,
+    "timed_out": false
+  }
+}
